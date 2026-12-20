@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Dompet — Personal Money Tracker",
+  title: "Dompet - Personal Money Tracker",
   description: "Catat keuangan harian dalam 5 detik",
 };
 
