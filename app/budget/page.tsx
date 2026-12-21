@@ -10,6 +10,7 @@ import {
   type BudgetCategoryRow,
   type SubscriptionRow,
 } from "@/components/budget-page-client";
+import type { SavingsGoalRow } from "@/components/goals-tab";
 
 function BudgetSkeleton() {
   return (
@@ -60,6 +61,7 @@ async function BudgetContent() {
     { data: transactionsData },
     { data: budgetsData, error: budgetsError },
     { data: subsData, error: subsError },
+    { data: goalsData, error: goalsError },
   ] = await Promise.all([
     supabase
       .from("wallets")
@@ -84,6 +86,10 @@ async function BudgetContent() {
       )
       .eq("is_active", true)
       .order("due_day", { ascending: true }),
+    supabase
+      .from("savings_goals")
+      .select("id, name, target_amount, current_amount, deadline, color")
+      .order("created_at", { ascending: true }),
   ]);
 
   const tablesMissing = Boolean(
@@ -91,6 +97,10 @@ async function BudgetContent() {
       budgetsError?.code === "PGRST205" ||
       subsError?.code === "42P01" ||
       subsError?.code === "PGRST205"
+  );
+
+  const goalsTableMissing = Boolean(
+    goalsError?.code === "42P01" || goalsError?.code === "PGRST205"
   );
 
   const wallets = walletsData ?? [];
@@ -148,6 +158,15 @@ async function BudgetContent() {
     daysUntilDue: s.due_day - currentDay,
   }));
 
+  const goals: SavingsGoalRow[] = (goalsData ?? []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    targetAmount: Number(g.target_amount) || 0,
+    currentAmount: Number(g.current_amount) || 0,
+    deadline: g.deadline,
+    color: g.color ?? "#059669",
+  }));
+
   return (
     <BudgetPageClient
       currentMonth={currentMonth}
@@ -155,12 +174,14 @@ async function BudgetContent() {
       remainingDays={remainingDays}
       budgetRows={budgetRows}
       subscriptions={subscriptions}
+      goals={goals}
       wallets={wallets}
       expenseCategories={expenseCategories.map((c) => ({
         id: c.id,
         name: c.name,
       }))}
       tablesMissing={tablesMissing}
+      goalsTableMissing={goalsTableMissing}
     />
   );
 }

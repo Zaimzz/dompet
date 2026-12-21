@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Home, LogOut, PiggyBank, Wallet } from "lucide-react";
+import {
+  BarChart3,
+  Home,
+  ListFilter,
+  LogOut,
+  PiggyBank,
+  Wallet,
+} from "lucide-react";
 import { signOut } from "@/app/actions/transactions";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { href: "/", label: "Beranda", icon: Home },
-  { href: "/budget", label: "Budget", icon: PiggyBank },
+  { href: "/transactions", label: "Riwayat", icon: ListFilter },
+  { href: "/budget", label: "Rencana", icon: PiggyBank },
   { href: "/analytics", label: "Analitik", icon: BarChart3 },
 ];
 

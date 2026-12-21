@@ -7,6 +7,7 @@ import {
   Pencil,
   PiggyBank,
   Plus,
+  Target,
   Trash2,
 } from "lucide-react";
 import { formatDigitsInput, formatRupiah, NOMINAL_PRESETS } from "@/lib/format";
@@ -20,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { GoalsTab, type SavingsGoalRow } from "@/components/goals-tab";
+
 import {
   Drawer,
   DrawerContent,
@@ -56,9 +59,11 @@ interface BudgetPageClientProps {
   remainingDays: number;
   budgetRows: BudgetCategoryRow[];
   subscriptions: SubscriptionRow[];
+  goals: SavingsGoalRow[];
   wallets: { id: string; name: string }[];
   expenseCategories: { id: string; name: string }[];
   tablesMissing: boolean;
+  goalsTableMissing: boolean;
 }
 
 export function BudgetPageClient({
@@ -67,11 +72,13 @@ export function BudgetPageClient({
   remainingDays,
   budgetRows,
   subscriptions,
+  goals,
   wallets,
   expenseCategories,
   tablesMissing,
+  goalsTableMissing,
 }: BudgetPageClientProps) {
-  const [tab, setTab] = useState<"budget" | "subscriptions">("budget");
+  const [tab, setTab] = useState<"budget" | "subscriptions" | "goals">("budget");
 
   // State Drawer Budget
   const [budgetDrawerOpen, setBudgetDrawerOpen] = useState(false);
@@ -258,7 +265,7 @@ export function BudgetPageClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">
-            Budget & Langganan
+            Rencana Keuangan
           </h1>
           <p className="text-xs text-muted-foreground">{monthLabel}</p>
         </div>
@@ -288,10 +295,24 @@ export function BudgetPageClient({
             <CalendarClock className="h-3.5 w-3.5" />
             Langganan ({subscriptions.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("goals")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              tab === "goals"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Target className="h-3.5 w-3.5" />
+            Target ({goals.length})
+          </button>
         </div>
       </div>
 
-      {tab === "budget" ? (
+      {tab === "goals" ? (
+        <GoalsTab goals={goals} tableMissing={goalsTableMissing} />
+      ) : tab === "budget" ? (
         <div className="space-y-5">
           {/* Ringkasan Budget Bulan Ini */}
           <Card className="border-border/80">
