@@ -9,6 +9,7 @@ import {
   LogOut,
   PiggyBank,
   Wallet,
+  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -69,6 +70,18 @@ export function AppHeader() {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <Link
+              href="/automation"
+              aria-label="Automasi Notifikasi HP"
+              title="Automasi Notifikasi HP"
+              className={`inline-flex items-center justify-center h-9 w-9 rounded-md transition-colors ${
+                pathname === "/automation"
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+            </Link>
             <ThemeToggle />
             <Button
               type="button"
