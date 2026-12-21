@@ -1,7 +1,12 @@
 "use client";
 
 import { useTransition } from "react";
-import { Trash2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import {
+  Trash2,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+} from "lucide-react";
 import { formatRupiah, formatTransactionDate } from "@/lib/format";
 import { deleteTransaction } from "@/app/actions/transactions";
 import { Button } from "@/components/ui/button";
@@ -15,6 +20,7 @@ export interface TransactionItem {
   note: string;
   transaction_date: string;
   wallet_name: string;
+  to_wallet_name?: string | null;
   category_name: string | null;
 }
 
@@ -68,6 +74,7 @@ export function TransactionList({
             <CardContent className="p-0 divide-y divide-border">
               {txs.map((tx) => {
                 const isIncome = tx.type === "income";
+                const isTransfer = tx.type === "transfer";
                 return (
                   <div
                     key={tx.id}
@@ -78,11 +85,15 @@ export function TransactionList({
                         className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
                           isIncome
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                            : "bg-muted text-muted-foreground"
+                            : isTransfer
+                              ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                              : "bg-muted text-muted-foreground"
                         }`}
                       >
                         {isIncome ? (
                           <ArrowDownLeft className="h-4 w-4" />
+                        ) : isTransfer ? (
+                          <ArrowLeftRight className="h-4 w-4" />
                         ) : (
                           <ArrowUpRight className="h-4 w-4" />
                         )}
@@ -94,9 +105,11 @@ export function TransactionList({
                         </p>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="text-xs text-muted-foreground">
-                            {tx.wallet_name}
+                            {isTransfer && tx.to_wallet_name
+                              ? `${tx.wallet_name} → ${tx.to_wallet_name}`
+                              : tx.wallet_name}
                           </span>
-                          {tx.category_name && (
+                          {!isTransfer && tx.category_name && (
                             <>
                               <span className="text-muted-foreground/50">·</span>
                               <Badge
@@ -116,12 +129,16 @@ export function TransactionList({
                         className={`text-sm font-semibold tabular-nums ${
                           isIncome
                             ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-foreground"
+                            : isTransfer
+                              ? "text-blue-600 dark:text-blue-400"
+                              : "text-foreground"
                         }`}
                       >
                         {isIncome
                           ? formatRupiah(tx.amount, true)
-                          : formatRupiah(-tx.amount)}
+                          : isTransfer
+                            ? formatRupiah(tx.amount)
+                            : formatRupiah(-tx.amount)}
                       </span>
 
                       <Button

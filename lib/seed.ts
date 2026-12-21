@@ -16,10 +16,31 @@ const DEFAULT_WALLETS = [
     icon: "landmark",
   },
   {
+    name: "BTN",
+    type: "bank",
+    initial_balance: 0,
+    color: "#F97316",
+    icon: "landmark",
+  },
+  {
     name: "GoPay",
     type: "ewallet",
     initial_balance: 0,
     color: "#06B6D4",
+    icon: "smartphone",
+  },
+  {
+    name: "Dana",
+    type: "ewallet",
+    initial_balance: 0,
+    color: "#3B82F6",
+    icon: "smartphone",
+  },
+  {
+    name: "ShopeePay",
+    type: "ewallet",
+    initial_balance: 0,
+    color: "#EC4899",
     icon: "smartphone",
   },
 ] as const;

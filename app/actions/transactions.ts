@@ -50,6 +50,54 @@ export async function createTransaction(input: CreateTransactionInput) {
   return { success: true };
 }
 
+const createTransferSchema = z
+  .object({
+    fromWalletId: z.string().uuid("Pilih dompet asal"),
+    toWalletId: z.string().uuid("Pilih dompet tujuan"),
+    amount: z.number().int().positive("Nominal transfer harus lebih dari 0"),
+    note: z.string().max(200).default(""),
+    transactionDate: z.string().optional(),
+  })
+  .refine((data) => data.fromWalletId !== data.toWalletId, {
+    message: "Dompet asal dan tujuan tidak boleh sama",
+  });
+
+export type CreateTransferInput = z.infer<typeof createTransferSchema>;
+
+export async function createTransfer(input: CreateTransferInput) {
+  const parsed = createTransferSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Data transfer tidak valid" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sesi habis, silakan login kembali." };
+  }
+
+  const { error } = await supabase.from("transactions").insert({
+    user_id: user.id,
+    type: "transfer",
+    amount: parsed.data.amount,
+    wallet_id: parsed.data.fromWalletId,
+    to_wallet_id: parsed.data.toWalletId,
+    category_id: null,
+    note: parsed.data.note.trim() || "Transfer antar dompet",
+    transaction_date: parsed.data.transactionDate ?? toLocalIsoDate(),
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  return { success: true };
+}
+
 export async function deleteTransaction(id: string) {
   if (!id) return { error: "ID transaksi tidak valid" };
 

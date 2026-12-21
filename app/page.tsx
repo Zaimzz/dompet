@@ -1,19 +1,20 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { LogOut, Wallet, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { LogOut, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserDefaults } from "@/lib/seed";
-import { formatRupiah, toLocalIsoDate } from "@/lib/format";
+import { toLocalIsoDate } from "@/lib/format";
 import { signOut } from "@/app/actions/transactions";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { HeroBalanceCard } from "@/components/hero-balance-card";
+import { WalletStrip, type WalletCardItem } from "@/components/wallet-strip";
 import { QuickInputBar } from "@/components/quick-input-bar";
 import {
   TransactionList,
   type TransactionItem,
 } from "@/components/transaction-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 function DashboardSkeleton() {
   return (
@@ -43,7 +44,6 @@ async function DashboardContent() {
     redirect("/login");
   }
 
-  // Otomatis buat dompet & kategori default saat pertama kali login
   await ensureUserDefaults(supabase, user.id);
 
   const [
@@ -67,14 +67,13 @@ async function DashboardContent() {
       )
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(200),
   ]);
 
   const wallets = walletsData ?? [];
   const categories = categoriesData ?? [];
   const transactions = transactionsData ?? [];
 
-  // Hitung saldo berjalan per dompet
   const walletBalances = new Map<string, number>();
   for (const w of wallets) {
     walletBalances.set(w.id, Number(w.initial_balance) || 0);
@@ -90,27 +89,33 @@ async function DashboardContent() {
     const amount = Number(tx.amount) || 0;
 
     if (tx.type === "income") {
-      walletBalances.set(
-        tx.wallet_id,
-        (walletBalances.get(tx.wallet_id) ?? 0) + amount
-      );
+      if (walletBalances.has(tx.wallet_id)) {
+        walletBalances.set(
+          tx.wallet_id,
+          (walletBalances.get(tx.wallet_id) ?? 0) + amount
+        );
+      }
       if (tx.transaction_date.startsWith(currentMonthPrefix)) {
         monthlyIncome += amount;
       }
     } else if (tx.type === "expense") {
-      walletBalances.set(
-        tx.wallet_id,
-        (walletBalances.get(tx.wallet_id) ?? 0) - amount
-      );
+      if (walletBalances.has(tx.wallet_id)) {
+        walletBalances.set(
+          tx.wallet_id,
+          (walletBalances.get(tx.wallet_id) ?? 0) - amount
+        );
+      }
       if (tx.transaction_date.startsWith(currentMonthPrefix)) {
         monthlyExpense += amount;
       }
     } else if (tx.type === "transfer") {
-      walletBalances.set(
-        tx.wallet_id,
-        (walletBalances.get(tx.wallet_id) ?? 0) - amount
-      );
-      if (tx.to_wallet_id) {
+      if (walletBalances.has(tx.wallet_id)) {
+        walletBalances.set(
+          tx.wallet_id,
+          (walletBalances.get(tx.wallet_id) ?? 0) - amount
+        );
+      }
+      if (tx.to_wallet_id && walletBalances.has(tx.to_wallet_id)) {
         walletBalances.set(
           tx.to_wallet_id,
           (walletBalances.get(tx.to_wallet_id) ?? 0) + amount
@@ -127,6 +132,15 @@ async function DashboardContent() {
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
 
+  const walletCards: WalletCardItem[] = wallets.map((w) => ({
+    id: w.id,
+    name: w.name,
+    type: w.type as WalletCardItem["type"],
+    initial_balance: Number(w.initial_balance) || 0,
+    color: w.color ?? "#71717A",
+    balance: walletBalances.get(w.id) ?? 0,
+  }));
+
   const recentTransactions: TransactionItem[] = transactions
     .slice(0, 30)
     .map((tx) => ({
@@ -136,92 +150,44 @@ async function DashboardContent() {
       note: tx.note,
       transaction_date: tx.transaction_date,
       wallet_name: walletMap.get(tx.wallet_id) ?? "Dompet",
+      to_wallet_name: tx.to_wallet_id
+        ? (walletMap.get(tx.to_wallet_id) ?? "Dompet")
+        : null,
       category_name: tx.category_id
         ? (categoryMap.get(tx.category_id) ?? null)
         : null,
     }));
 
+  const uniqueCategories = Array.from(
+    new Map(
+      categories.map((c) => [`${c.type}:${c.name.toLowerCase()}`, c])
+    ).values()
+  );
+
   return (
     <>
-      {/* Hero Saldo Total */}
+      {/* Hero Saldo Total + Hide/Show */}
       <section className="space-y-4">
-        <Card className="border-border/80">
-          <CardContent className="p-5 space-y-4">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Total Saldo Bersih
-              </p>
-              <p className="text-3xl font-bold tracking-tight tabular-nums mt-1">
-                {formatRupiah(totalBalance)}
-              </p>
-            </div>
+        <HeroBalanceCard
+          totalBalance={totalBalance}
+          monthlyIncome={monthlyIncome}
+          monthlyExpense={monthlyExpense}
+        />
 
-            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border/60">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <ArrowDownLeft className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] text-muted-foreground">
-                    Masuk bulan ini
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
-                    {formatRupiah(monthlyIncome)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <ArrowUpRight className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] text-muted-foreground">
-                    Keluar bulan ini
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400 truncate">
-                    {formatRupiah(monthlyExpense)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Kartu Dompet */}
-        <div className="grid grid-cols-3 gap-2.5">
-          {wallets.map((w) => {
-            const balance = walletBalances.get(w.id) ?? 0;
-            return (
-              <Card key={w.id} className="border-border/80">
-                <CardContent className="p-3.5 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: w.color ?? "#71717A" }}
-                    />
-                    <span className="text-xs text-muted-foreground truncate">
-                      {w.name}
-                    </span>
-                  </div>
-                  <p className="text-sm font-semibold tabular-nums truncate">
-                    {formatRupiah(balance)}
-                  </p>
-                </CardContent>
-              </Card>
-            );
-          })}
+        {/* Daftar Dompet + Drawer Kelola Dompet */}
+        <div className="space-y-2">
+          <WalletStrip wallets={walletCards} />
         </div>
       </section>
 
-      {/* Quick Input Bar */}
+      {/* Quick Input Bar + Transfer */}
       <section className="space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
           Catat Cepat
         </h2>
         <QuickInputBar
           wallets={wallets.map((w) => ({ id: w.id, name: w.name }))}
-          categories={categories.map((c) => ({
+          categories={uniqueCategories.map((c) => ({
             id: c.id,
             name: c.name,
             type: c.type as "expense" | "income",

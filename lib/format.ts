@@ -8,6 +8,15 @@ export function formatRupiah(amount: number, showSign = false): string {
   return `Rp ${formatted}`;
 }
 
+export function formatDigitsInput(raw: string): string {
+  const isNegative = raw.trim().startsWith("-");
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return isNegative ? "-" : "";
+
+  const formatted = new Intl.NumberFormat("id-ID").format(Number(digits));
+  return isNegative ? `-${formatted}` : formatted;
+}
+
 export function formatTransactionDate(
   dateStr: string,
   todayIso?: string
