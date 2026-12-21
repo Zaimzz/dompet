@@ -117,14 +117,6 @@ const DEFAULT_CATEGORIES = [
       "spotify",
       "icloud",
       "tagihan",
-    ],
-  },
-  {
-    name: "Langganan AI",
-    type: "expense",
-    icon: "sparkles",
-    color: "#8B5CF6",
-    keywords: [
       "chatgpt",
       "claude",
       "gemini",
@@ -158,18 +150,25 @@ const DEFAULT_CATEGORIES = [
     keywords: ["lainnya", "misc"],
   },
   {
+    name: "Sedekah",
+    type: "income",
+    icon: "heart-handshake",
+    color: "#10B981",
+    keywords: ["sedekah", "hadiah", "pemberian", "tf", "ibu", "ayah", "orang tua"],
+  },
+  {
+    name: "Beasiswa",
+    type: "income",
+    icon: "graduation-cap",
+    color: "#06B6D4",
+    keywords: ["beasiswa", "kip", "stipend", "bantuan"],
+  },
+  {
     name: "Gaji",
     type: "income",
     icon: "briefcase",
-    color: "#10B981",
-    keywords: ["gaji", "salary", "bulanan"],
-  },
-  {
-    name: "Freelance & Bonus",
-    type: "income",
-    icon: "coins",
     color: "#22C55E",
-    keywords: ["bonus", "freelance", "proyek", "project", "masuk", "transferan"],
+    keywords: ["gaji", "salary", "bulanan", "bonus", "freelance"],
   },
 ];
 
@@ -218,6 +217,85 @@ export async function ensureUserDefaults(
           }))
         )
       );
+    } else {
+      // Sinkronkan kategori pemasukan & pengeluaran terbaru
+      const { data: userCats } = await supabase
+        .from("categories")
+        .select("id, name, type")
+        .eq("user_id", userId);
+
+      const allCats = userCats ?? [];
+      const incomeNames = new Set(
+        allCats
+          .filter((c) => c.type === "income")
+          .map((c) => c.name.toLowerCase())
+      );
+
+      if (incomeNames.has("freelance & bonus")) {
+        tasks.push(
+          supabase
+            .from("categories")
+            .delete()
+            .eq("user_id", userId)
+            .eq("type", "income")
+            .eq("name", "Freelance & Bonus")
+        );
+      }
+
+      const missingIncome = DEFAULT_CATEGORIES.filter(
+        (c) => c.type === "income" && !incomeNames.has(c.name.toLowerCase())
+      );
+
+      if (missingIncome.length > 0) {
+        tasks.push(
+          supabase.from("categories").insert(
+            missingIncome.map((c) => ({
+              ...c,
+              user_id: userId,
+            }))
+          )
+        );
+      }
+
+      // Gabungkan "Langganan AI" ke "Tagihan & Rutin"
+      const aiCats = allCats.filter(
+        (c) => c.type === "expense" && c.name.toLowerCase() === "langganan ai"
+      );
+      const billsCat = allCats.find(
+        (c) =>
+          c.type === "expense" && c.name.toLowerCase() === "tagihan & rutin"
+      );
+
+      if (aiCats.length > 0) {
+        const aiIds = aiCats.map((c) => c.id);
+        if (billsCat) {
+          await supabase
+            .from("transactions")
+            .update({ category_id: billsCat.id })
+            .eq("user_id", userId)
+            .in("category_id", aiIds);
+
+          const defaultBills = DEFAULT_CATEGORIES.find(
+            (c) => c.name === "Tagihan & Rutin"
+          );
+          if (defaultBills) {
+            tasks.push(
+              supabase
+                .from("categories")
+                .update({ keywords: defaultBills.keywords })
+                .eq("id", billsCat.id)
+            );
+          }
+        }
+
+        tasks.push(
+          supabase
+            .from("categories")
+            .delete()
+            .eq("user_id", userId)
+            .in("id", aiIds)
+        );
+      }
     }
 
     if (tasks.length > 0) {

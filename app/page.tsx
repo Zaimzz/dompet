@@ -214,7 +214,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur-md">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-foreground text-background flex items-center justify-center">
+            <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <Wallet className="h-4 w-4" />
             </div>
             <span className="font-bold tracking-tight text-base">Dompet</span>

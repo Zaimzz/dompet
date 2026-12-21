@@ -14,29 +14,28 @@
 
 ---
 
-## 2. Sistem Warna (Light Mode & Dark Mode)
+## 2. Sistem Warna — **Calm Wealth (Warm Stone + Forest Emerald)**
 
-Gunakan sistem token CSS Variables (kompatibel langsung dengan Tailwind CSS & shadcn/ui).
+Gunakan sistem token CSS Variables (OKLCH di `app/globals.css`, kompatibel langsung dengan Tailwind CSS & shadcn/ui).
 
 ### A. Surface & Neutral Tokens
 
 | Token | Light Mode | Dark Mode | Penggunaan |
 | :--- | :--- | :--- | :--- |
-| `--bg-app` | `#FAFAFA` (`zinc-50`) | `#09090B` (`zinc-950`) | Latar belakang utama halaman |
-| `--bg-surface` | `#FFFFFF` (`white`) | `#111113` (`zinc-900`) | Kartu (*card*), *bottom sheet*, modal |
-| `--bg-subtle` | `#F4F4F5` (`zinc-100`) | `#18181B` (`zinc-800`) | Input field, badge netral, hover state |
-| `--border-default` | `#E4E4E7` (`zinc-200`) | `#27272A` (`zinc-800`) | Garis pemisah tipis (`1px`) |
-| `--text-primary` | `#09090B` (`zinc-950`) | `#FAFAFA` (`zinc-50`) | Judul, nominal saldo utama |
-| `--text-secondary` | `#52525B` (`zinc-600`) | `#A1A1AA` (`zinc-400`) | Label kategori, tanggal, subjudul |
-| `--text-muted` | `#A1A1AA` (`zinc-400`) | `#71717A` (`zinc-500`) | Placeholder, teks bantu |
+| `--background` | `#FAF9F6` *(Warm Stone)* | `#0F0E0D` *(Deep Warm Charcoal)* | Latar belakang utama halaman |
+| `--card` | `#FFFFFF` *(Pure White)* | `#1A1816` *(Elevated Charcoal)* | Kartu (*card*), *bottom sheet*, modal |
+| `--secondary` / `--muted` | `#F5F5F4` (`stone-100`) | `#262421` *(Warm Dark)* | Input field, badge netral, hover state |
+| `--border` | `#E7E5E4` (`stone-200`) | `white / 10%` | Garis pemisah tipis (`1px`) |
+| `--foreground` | `#1C1917` (`stone-900`) | `#F5F5F4` (`stone-100`) | Judul, nominal saldo utama |
+| `--muted-foreground` | `#78716C` (`stone-500`) | `#A8A29E` (`stone-400`) | Label kategori, tanggal, subjudul |
 
 ### B. Brand & Semantic Finance Colors
 
 | Fungsi | Light Mode | Dark Mode | Penggunaan |
 | :--- | :--- | :--- | :--- |
-| **Primary Action** | `#18181B` (teks putih) | `#FAFAFA` (teks gelap) | Tombol utama (*Simpan*, *Tambah*), *active pill* |
+| **Primary Brand (Forest Emerald)** | `#047857` (teks putih hangat) | `#34D399` (teks gelap) | Tombol utama (*Simpan*, *Tambah*), logo, *active pill*, focus ring |
 | **Income (Masuk)** | `#059669` (`emerald-600`) | `#34D399` (`emerald-400`) | Angka `+Rp ...`, indikator tren positif |
-| **Expense (Keluar)** | `#09090B` atau `#E11D48` (`rose-600`) | `#FAFAFA` atau `#FB7185` (`rose-400`) | Pengeluaran reguler (netral) / *overbudget* (rose) |
+| **Expense (Keluar)** | `#1C1917` atau `#E11D48` (`rose-600`) | `#F5F5F4` atau `#FB7185` (`rose-400`) | Pengeluaran reguler (netral) / *overbudget* (rose) |
 | **Transfer** | `#2563EB` (`blue-600`) | `#60A5FA` (`blue-400`) | Ikon & label transfer antar dompet |
 | **Warning (75–99%)** | `#D97706` (`amber-600`) | `#FBBF24` (`amber-400`) | Budget hampir habis & tagihan H-3 |
 

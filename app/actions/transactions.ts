@@ -10,7 +10,7 @@ const createTransactionSchema = z.object({
   type: z.enum(["expense", "income"]),
   amount: z.number().int().positive("Nominal harus lebih dari 0"),
   walletId: z.string().uuid("Pilih dompet terlebih dahulu"),
-  categoryId: z.string().uuid().nullable(),
+  categoryId: z.string().uuid("Pilih kategori terlebih dahulu"),
   note: z.string().max(200).default(""),
   transactionDate: z.string().optional(),
 });

@@ -87,7 +87,7 @@ export function TransactionList({
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                             : isTransfer
                               ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                              : "bg-muted text-muted-foreground"
+                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
                         }`}
                       >
                         {isIncome ? (
@@ -131,7 +131,7 @@ export function TransactionList({
                             ? "text-emerald-600 dark:text-emerald-400"
                             : isTransfer
                               ? "text-blue-600 dark:text-blue-400"
-                              : "text-foreground"
+                              : "text-rose-600 dark:text-rose-400"
                         }`}
                       >
                         {isIncome

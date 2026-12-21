@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   CornerDownLeft,
+  SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import {
@@ -14,7 +15,7 @@ import {
   type ParserCategory,
   type ParserWallet,
 } from "@/lib/quick-parser";
-import { formatRupiah } from "@/lib/format";
+import { formatDigitsInput, formatRupiah } from "@/lib/format";
 import {
   createTransaction,
   createTransfer,
@@ -29,11 +30,35 @@ interface QuickInputBarProps {
   categories: ParserCategory[];
 }
 
+const EXPENSE_PRESETS = [
+  10_000, 15_000, 20_000, 25_000, 50_000, 100_000, 200_000, 500_000, 1_000_000,
+];
+
+const INCOME_PRESETS = [
+  100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 7_500_000,
+  10_000_000,
+];
+
+const TRANSFER_PRESETS = [
+  50_000, 100_000, 150_000, 200_000, 250_000, 500_000, 1_000_000, 2_000_000,
+  5_000_000,
+];
+
 export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
-  const [text, setText] = useState("");
   const [txType, setTxType] = useState<"expense" | "income" | "transfer">(
     "expense"
   );
+  const [inputMode, setInputMode] = useState<"form" | "quick">("form");
+
+  // State mode Form (Dropdown nominal + manual)
+  const [selectedPreset, setSelectedPreset] = useState<string>("");
+  const [manualAmountText, setManualAmountText] = useState("");
+  const [formNote, setFormNote] = useState("");
+
+  // State mode Ketik Cepat
+  const [text, setText] = useState("");
+
+  // Pilihan dompet & kategori
   const [manualWalletId, setManualWalletId] = useState<string | null>(null);
   const [manualCategoryId, setManualCategoryId] = useState<string | null>(null);
 
@@ -44,7 +69,8 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
   const [toWalletId, setToWalletId] = useState<string>(
     wallets[1]?.id ?? wallets[0]?.id ?? ""
   );
-  const [transferAmountText, setTransferAmountText] = useState("");
+  const [transferPreset, setTransferPreset] = useState<string>("");
+  const [transferManualText, setTransferManualText] = useState("");
   const [transferNote, setTransferNote] = useState("");
 
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +78,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
 
   const parsed = useMemo(() => {
     if (txType === "transfer") {
-      return parseQuickInput(transferAmountText, [], []);
+      return parseQuickInput("", [], []);
     }
     const trimmed = text.trim();
     const inputForParser =
@@ -60,11 +86,41 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
         ? `+${trimmed}`
         : text;
     return parseQuickInput(inputForParser, wallets, categories);
-  }, [text, transferAmountText, txType, wallets, categories]);
+  }, [text, txType, wallets, categories]);
 
-  const effectiveType = parsed.type;
+  const transferAmount = useMemo(() => {
+    if (transferPreset === "manual") {
+      const digits = transferManualText.replace(/\D/g, "");
+      if (!digits) return null;
+      const num = parseInt(digits, 10);
+      return num > 0 ? num : null;
+    }
+    if (!transferPreset) return null;
+    const num = parseInt(transferPreset, 10);
+    return num > 0 ? num : null;
+  }, [transferPreset, transferManualText]);
+
+  const formAmount = useMemo(() => {
+    if (selectedPreset === "manual") {
+      const digits = manualAmountText.replace(/\D/g, "");
+      if (!digits) return null;
+      const num = parseInt(digits, 10);
+      return num > 0 ? num : null;
+    }
+    if (!selectedPreset) return null;
+    const num = parseInt(selectedPreset, 10);
+    return num > 0 ? num : null;
+  }, [selectedPreset, manualAmountText]);
+
+  const effectiveType: "expense" | "income" =
+    inputMode === "quick" && txType !== "transfer"
+      ? parsed.type
+      : txType === "income"
+        ? "income"
+        : "expense";
+
   const effectiveWalletId =
-    manualWalletId ?? parsed.walletId ?? wallets[0]?.id ?? null;
+    manualWalletId ?? (inputMode === "quick" ? parsed.walletId : null);
 
   const visibleCategories = useMemo(
     () =>
@@ -80,45 +136,66 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
     ? manualCategoryId
     : null;
 
-  const effectiveCategoryId = validManualCategoryId ?? parsed.categoryId ?? null;
+  const effectiveCategoryId =
+    validManualCategoryId ??
+    (inputMode === "quick" ? parsed.categoryId : null) ??
+    null;
 
   const selectedWallet = wallets.find((w) => w.id === effectiveWalletId);
   const selectedCategory = visibleCategories.find(
     (c) => c.id === effectiveCategoryId
   );
 
-  const canSubmit = Boolean(parsed.amount && effectiveWalletId && !isPending);
+  const activeAmount = inputMode === "form" ? formAmount : parsed.amount;
+  const canSubmit = !isPending;
   const canSubmitTransfer = Boolean(
-    parsed.amount &&
+    transferAmount &&
       fromWalletId &&
       toWalletId &&
       fromWalletId !== toWalletId &&
       !isPending
   );
 
+  const presets = txType === "income" ? INCOME_PRESETS : EXPENSE_PRESETS;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!parsed.amount) {
+    if (!activeAmount) {
       setError(
-        txType === "income"
-          ? "Masukkan nominal dulu, misal: gaji 7.5jt bca"
-          : "Masukkan nominal dulu, misal: kopi 25rb gopay"
+        inputMode === "form"
+          ? "Pilih nominal dari dropdown atau isi manual terlebih dahulu."
+          : txType === "income"
+            ? "Masukkan nominal dulu, misal: gaji 7.5jt bca"
+            : "Masukkan nominal dulu, misal: kopi 25rb gopay"
       );
       return;
     }
-    if (!effectiveWalletId) {
-      setError("Belum ada dompet yang tersedia.");
+    if (!effectiveWalletId && !effectiveCategoryId) {
+      setError("Pilih dompet dan kategori terlebih dahulu.");
       return;
     }
+    if (!effectiveWalletId) {
+      setError("Pilih dompet terlebih dahulu.");
+      return;
+    }
+    if (!effectiveCategoryId) {
+      setError("Pilih kategori terlebih dahulu.");
+      return;
+    }
+
+    const finalNote =
+      inputMode === "form"
+        ? formNote.trim() || (selectedCategory?.name ?? "Transaksi")
+        : parsed.note || (selectedCategory?.name ?? "Transaksi");
 
     setError(null);
     startTransition(async () => {
       const res = await createTransaction({
         type: effectiveType,
-        amount: parsed.amount!,
+        amount: activeAmount,
         walletId: effectiveWalletId,
         categoryId: effectiveCategoryId,
-        note: parsed.note || (selectedCategory?.name ?? "Transaksi"),
+        note: finalNote,
       });
 
       if (res?.error) {
@@ -127,6 +204,9 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
       }
 
       setText("");
+      setSelectedPreset("");
+      setManualAmountText("");
+      setFormNote("");
       setManualWalletId(null);
       setManualCategoryId(null);
     });
@@ -134,8 +214,8 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
 
   function handleTransferSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!parsed.amount) {
-      setError("Masukkan nominal transfer, misal: 500rb atau 1.5jt");
+    if (!transferAmount) {
+      setError("Pilih nominal transfer atau isi manual terlebih dahulu.");
       return;
     }
     if (fromWalletId === toWalletId) {
@@ -148,7 +228,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
       const res = await createTransfer({
         fromWalletId,
         toWalletId,
-        amount: parsed.amount!,
+        amount: transferAmount,
         note: transferNote,
       });
 
@@ -157,7 +237,8 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
         return;
       }
 
-      setTransferAmountText("");
+      setTransferPreset("");
+      setTransferManualText("");
       setTransferNote("");
     });
   }
@@ -165,57 +246,96 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
   return (
     <Card className="border-border/80 shadow-xs">
       <CardContent className="p-4 space-y-3">
-        {/* Toggle Pengeluaran / Pemasukan / Transfer */}
-        <div className="inline-flex items-center rounded-lg bg-muted p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setTxType("expense");
-              setManualCategoryId(null);
-              setError(null);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              txType === "expense"
-                ? "bg-background text-rose-600 dark:text-rose-400 shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <ArrowUpRight className="h-3.5 w-3.5" />
-            Pengeluaran
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTxType("income");
-              setManualCategoryId(null);
-              setError(null);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              txType === "income"
-                ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <ArrowDownLeft className="h-3.5 w-3.5" />
-            Pemasukan
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTxType("transfer");
-              setError(null);
-              if (!fromWalletId && wallets[0]) setFromWalletId(wallets[0].id);
-              if (!toWalletId && wallets[1]) setToWalletId(wallets[1].id);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              txType === "transfer"
-                ? "bg-background text-blue-600 dark:text-blue-400 shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            Transfer
-          </button>
+        {/* Baris atas: Toggle Tipe Transaksi + Switch Mode Input */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="inline-flex items-center rounded-lg bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setTxType("expense");
+                setSelectedPreset("");
+                setManualCategoryId(null);
+                setError(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                txType === "expense"
+                  ? "bg-background text-rose-600 dark:text-rose-400 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              Pengeluaran
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTxType("income");
+                setSelectedPreset("");
+                setManualCategoryId(null);
+                setError(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                txType === "income"
+                  ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ArrowDownLeft className="h-3.5 w-3.5" />
+              Pemasukan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTxType("transfer");
+                setError(null);
+                if (!fromWalletId && wallets[0]) setFromWalletId(wallets[0].id);
+                if (!toWalletId && wallets[1]) setToWalletId(wallets[1].id);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                txType === "transfer"
+                  ? "bg-background text-blue-600 dark:text-blue-400 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Transfer
+            </button>
+          </div>
+
+          {txType !== "transfer" && (
+            <div className="inline-flex items-center rounded-lg border border-border/80 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode("form");
+                  setError(null);
+                }}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  inputMode === "form"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                Dropdown
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode("quick");
+                  setError(null);
+                }}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  inputMode === "quick"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                Ketik Cepat
+              </button>
+            </div>
+          )}
         </div>
 
         {txType === "transfer" ? (
@@ -255,17 +375,48 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <Input
-                value={transferAmountText}
+              <select
+                value={transferPreset}
                 onChange={(e) => {
-                  setTransferAmountText(e.target.value);
+                  setTransferPreset(e.target.value);
+                  if (e.target.value !== "manual") {
+                    setTransferManualText("");
+                  }
                   if (error) setError(null);
                 }}
-                placeholder='Nominal: "500rb" atau "1.5jt"'
-                className="h-10 text-sm tabular-nums sm:w-44"
                 disabled={isPending}
-                autoComplete="off"
-              />
+                aria-label="Pilih nominal transfer"
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm tabular-nums sm:w-44 shrink-0 focus:outline-none focus:ring-2 focus:ring-ring/50"
+              >
+                <option value="">Pilih nominal...</option>
+                {TRANSFER_PRESETS.map((val) => (
+                  <option key={val} value={String(val)}>
+                    {formatRupiah(val)}
+                  </option>
+                ))}
+                <option value="manual">✎ Isi manual...</option>
+              </select>
+
+              {transferPreset === "manual" && (
+                <div className="relative sm:w-40 shrink-0">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                    Rp
+                  </span>
+                  <Input
+                    value={transferManualText}
+                    onChange={(e) => {
+                      setTransferManualText(formatDigitsInput(e.target.value));
+                      if (error) setError(null);
+                    }}
+                    inputMode="numeric"
+                    placeholder="0"
+                    autoFocus
+                    disabled={isPending}
+                    className="pl-9 h-10 text-sm tabular-nums"
+                  />
+                </div>
+              )}
+
               <Input
                 value={transferNote}
                 onChange={(e) => setTransferNote(e.target.value)}
@@ -283,11 +434,11 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
               </Button>
             </div>
 
-            {parsed.amount && (
+            {transferAmount && (
               <p className="text-xs text-muted-foreground tabular-nums">
                 Nominal transfer:{" "}
                 <span className="font-semibold text-foreground">
-                  {formatRupiah(parsed.amount)}
+                  {formatRupiah(transferAmount)}
                 </span>{" "}
                 (tidak mengubah total pengeluaran bulanan)
               </p>
@@ -295,80 +446,169 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
           </form>
         ) : (
           <>
-            <form onSubmit={handleSubmit} className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Sparkles className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder={
-                    txType === "income"
-                      ? 'Ketik cepat: "gaji 7.5jt bca" atau "bonus 500rb"'
-                      : 'Ketik cepat: "kopi 25rb gopay" atau "bensin 50k"'
-                  }
-                  className="pl-9 h-11 text-sm"
-                  disabled={isPending}
-                  autoComplete="off"
-                />
-              </div>
-              <Button
-                type="submit"
-                disabled={!canSubmit}
-                className="h-11 px-4 shrink-0"
-              >
-                {isPending ? (
-                  "Menyimpan..."
-                ) : (
-                  <>
-                    Simpan
-                    <CornerDownLeft className="ml-1.5 h-3.5 w-3.5" />
-                  </>
-                )}
-              </Button>
-            </form>
+            {inputMode === "form" ? (
+              <form onSubmit={handleSubmit} className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  {/* Dropdown Nominal + Opsi Manual */}
+                  <select
+                    value={selectedPreset}
+                    onChange={(e) => {
+                      setSelectedPreset(e.target.value);
+                      if (e.target.value !== "manual") {
+                        setManualAmountText("");
+                      }
+                      if (error) setError(null);
+                    }}
+                    disabled={isPending}
+                    aria-label="Pilih nominal"
+                    className="h-11 rounded-md border border-input bg-background px-3 text-sm tabular-nums sm:w-44 shrink-0 focus:outline-none focus:ring-2 focus:ring-ring/50"
+                  >
+                    <option value="">Pilih nominal...</option>
+                    {presets.map((val) => (
+                      <option key={val} value={String(val)}>
+                        {formatRupiah(val)}
+                      </option>
+                    ))}
+                    <option value="manual">✎ Isi manual...</option>
+                  </select>
 
-            {/* Live Preview Chips */}
-            {text.trim().length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
-                <Badge
-                  variant="secondary"
-                  className={
-                    effectiveType === "income"
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                  }
-                >
-                  {effectiveType === "income" ? (
-                    <ArrowDownLeft className="mr-1 h-3 w-3" />
-                  ) : (
-                    <ArrowUpRight className="mr-1 h-3 w-3" />
+                  {/* Input Manual muncul saat pilih "Isi manual..." */}
+                  {selectedPreset === "manual" && (
+                    <div className="relative sm:w-40 shrink-0">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                        Rp
+                      </span>
+                      <Input
+                        value={manualAmountText}
+                        onChange={(e) => {
+                          setManualAmountText(
+                            formatDigitsInput(e.target.value)
+                          );
+                          if (error) setError(null);
+                        }}
+                        inputMode="numeric"
+                        placeholder="0"
+                        autoFocus
+                        disabled={isPending}
+                        className="pl-9 h-11 text-sm tabular-nums"
+                      />
+                    </div>
                   )}
-                  {effectiveType === "income" ? "Pemasukan" : "Pengeluaran"}
-                </Badge>
 
-                <Badge variant="outline" className="tabular-nums font-semibold">
-                  {parsed.amount ? formatRupiah(parsed.amount) : "Nominal ?"}
-                </Badge>
+                  {/* Input Catatan */}
+                  <Input
+                    value={formNote}
+                    onChange={(e) => setFormNote(e.target.value)}
+                    placeholder={
+                      txType === "income"
+                        ? "Catatan (misal: Gaji, Beasiswa, Sedekah)"
+                        : "Catatan (misal: Kopi, Bensin, Top up)"
+                    }
+                    className="h-11 text-sm flex-1"
+                    disabled={isPending}
+                    autoComplete="off"
+                  />
 
-                {selectedWallet && (
-                  <Badge variant="secondary">
-                    Dompet: {selectedWallet.name}
-                  </Badge>
+                  <Button
+                    type="submit"
+                    disabled={!canSubmit}
+                    className="h-11 px-4 shrink-0"
+                  >
+                    {isPending ? (
+                      "Menyimpan..."
+                    ) : (
+                      <>
+                        Simpan
+                        <CornerDownLeft className="ml-1.5 h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <form
+                  onSubmit={handleSubmit}
+                  className="flex items-center gap-2"
+                >
+                  <div className="relative flex-1">
+                    <Sparkles className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      value={text}
+                      onChange={(e) => {
+                        setText(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      placeholder={
+                        txType === "income"
+                          ? 'Ketik cepat: "gaji 7.5jt bca" atau "bonus 500rb"'
+                          : 'Ketik cepat: "kopi 25rb gopay" atau "bensin 50k"'
+                      }
+                      className="pl-9 h-11 text-sm"
+                      disabled={isPending}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={!canSubmit}
+                    className="h-11 px-4 shrink-0"
+                  >
+                    {isPending ? (
+                      "Menyimpan..."
+                    ) : (
+                      <>
+                        Simpan
+                        <CornerDownLeft className="ml-1.5 h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </Button>
+                </form>
+
+                {/* Live Preview Chips (Mode Ketik Cepat) */}
+                {text.trim().length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
+                    <Badge
+                      variant="secondary"
+                      className={
+                        effectiveType === "income"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                          : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                      }
+                    >
+                      {effectiveType === "income" ? (
+                        <ArrowDownLeft className="mr-1 h-3 w-3" />
+                      ) : (
+                        <ArrowUpRight className="mr-1 h-3 w-3" />
+                      )}
+                      {effectiveType === "income" ? "Pemasukan" : "Pengeluaran"}
+                    </Badge>
+
+                    <Badge
+                      variant="outline"
+                      className="tabular-nums font-semibold"
+                    >
+                      {parsed.amount ? formatRupiah(parsed.amount) : "Nominal ?"}
+                    </Badge>
+
+                    {selectedWallet && (
+                      <Badge variant="secondary">
+                        Dompet: {selectedWallet.name}
+                      </Badge>
+                    )}
+
+                    {selectedCategory && (
+                      <Badge variant="secondary">{selectedCategory.name}</Badge>
+                    )}
+
+                    {parsed.note && (
+                      <span className="text-muted-foreground truncate max-w-[200px]">
+                        Catatan: &ldquo;{parsed.note}&rdquo;
+                      </span>
+                    )}
+                  </div>
                 )}
-
-                {selectedCategory && (
-                  <Badge variant="secondary">{selectedCategory.name}</Badge>
-                )}
-
-                {parsed.note && (
-                  <span className="text-muted-foreground truncate max-w-[200px]">
-                    Catatan: &ldquo;{parsed.note}&rdquo;
-                  </span>
-                )}
-              </div>
+              </>
             )}
 
             {/* Pilihan cepat Dompet & Kategori */}
@@ -376,7 +616,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
               {wallets.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-medium text-muted-foreground block">
-                    Dompet
+                    Dompet <span className="text-rose-500">*</span>
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {wallets.map((w) => {
@@ -385,10 +625,13 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
                         <button
                           key={w.id}
                           type="button"
-                          onClick={() => setManualWalletId(w.id)}
+                          onClick={() => {
+                            setManualWalletId(w.id);
+                            if (error) setError(null);
+                          }}
                           className={`text-xs px-3 py-1 rounded-full border transition-colors ${
                             active
-                              ? "bg-foreground text-background border-foreground font-medium"
+                              ? "bg-primary text-primary-foreground border-primary font-medium"
                               : "bg-transparent text-muted-foreground border-border hover:text-foreground hover:border-foreground/30"
                           }`}
                         >
@@ -403,7 +646,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
               {visibleCategories.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-medium text-muted-foreground block">
-                    Kategori
+                    Kategori <span className="text-rose-500">*</span>
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {visibleCategories.map((c) => {
@@ -412,14 +655,15 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setManualCategoryId(
                               validManualCategoryId === c.id ? null : c.id
-                            )
-                          }
+                            );
+                            if (error) setError(null);
+                          }}
                           className={`text-xs px-3 py-1 rounded-full border transition-colors ${
                             active
-                              ? "bg-foreground text-background border-foreground font-medium"
+                              ? "bg-primary text-primary-foreground border-primary font-medium"
                               : "bg-transparent text-muted-foreground border-border hover:text-foreground hover:border-foreground/30"
                           }`}
                         >
