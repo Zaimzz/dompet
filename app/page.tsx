@@ -1,20 +1,21 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { LogOut, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserDefaults } from "@/lib/seed";
 import { toLocalIsoDate } from "@/lib/format";
-import { signOut } from "@/app/actions/transactions";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { AppHeader } from "@/components/app-header";
 import { HeroBalanceCard } from "@/components/hero-balance-card";
 import { WalletStrip, type WalletCardItem } from "@/components/wallet-strip";
+import {
+  SubscriptionReminder,
+  type DueSubscriptionReminder,
+} from "@/components/subscription-reminder";
 import { QuickInputBar } from "@/components/quick-input-bar";
 import {
   TransactionList,
   type TransactionItem,
 } from "@/components/transaction-list";
-import { Button } from "@/components/ui/button";
 
 function DashboardSkeleton() {
   return (
@@ -50,6 +51,7 @@ async function DashboardContent() {
     { data: walletsData },
     { data: categoriesData },
     { data: transactionsData },
+    { data: subsData },
   ] = await Promise.all([
     supabase
       .from("wallets")
@@ -68,6 +70,11 @@ async function DashboardContent() {
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase
+      .from("subscriptions")
+      .select("id, name, amount, due_day, wallet_id, last_paid_month")
+      .eq("is_active", true)
+      .order("due_day", { ascending: true }),
   ]);
 
   const wallets = walletsData ?? [];
@@ -79,8 +86,10 @@ async function DashboardContent() {
     walletBalances.set(w.id, Number(w.initial_balance) || 0);
   }
 
-  const todayIso = toLocalIsoDate(new Date());
+  const now = new Date();
+  const todayIso = toLocalIsoDate(now);
   const currentMonthPrefix = todayIso.slice(0, 7);
+  const currentDay = now.getDate();
 
   let monthlyIncome = 0;
   let monthlyExpense = 0;
@@ -141,6 +150,18 @@ async function DashboardContent() {
     balance: walletBalances.get(w.id) ?? 0,
   }));
 
+  const dueReminders: DueSubscriptionReminder[] = (subsData ?? [])
+    .filter((s) => s.last_paid_month !== currentMonthPrefix)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      amount: Number(s.amount) || 0,
+      dueDay: s.due_day,
+      daysUntilDue: s.due_day - currentDay,
+      walletName: walletMap.get(s.wallet_id) ?? "Dompet",
+    }))
+    .filter((s) => s.daysUntilDue <= 3);
+
   const recentTransactions: TransactionItem[] = transactions
     .slice(0, 30)
     .map((tx) => ({
@@ -180,6 +201,9 @@ async function DashboardContent() {
         </div>
       </section>
 
+      {/* Banner Pengingat Tagihan H-3 (muncul otomatis jika ada yang jatuh tempo) */}
+      <SubscriptionReminder items={dueReminders} />
+
       {/* Quick Input Bar + Transfer */}
       <section className="space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
@@ -210,32 +234,7 @@ async function DashboardContent() {
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-background">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur-md">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-              <Wallet className="h-4 w-4" />
-            </div>
-            <span className="font-bold tracking-tight text-base">Dompet</span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-            <form action={signOut}>
-              <Button
-                type="submit"
-                variant="ghost"
-                size="icon"
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </form>
-          </div>
-        </div>
-      </header>
+      <AppHeader />
 
       {/* Main Content */}
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-6 pb-16">

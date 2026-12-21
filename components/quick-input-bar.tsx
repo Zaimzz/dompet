@@ -15,7 +15,7 @@ import {
   type ParserCategory,
   type ParserWallet,
 } from "@/lib/quick-parser";
-import { formatDigitsInput, formatRupiah } from "@/lib/format";
+import { formatDigitsInput, formatRupiah, NOMINAL_PRESETS } from "@/lib/format";
 import {
   createTransaction,
   createTransfer,
@@ -29,20 +29,6 @@ interface QuickInputBarProps {
   wallets: ParserWallet[];
   categories: ParserCategory[];
 }
-
-const EXPENSE_PRESETS = [
-  10_000, 15_000, 20_000, 25_000, 50_000, 100_000, 200_000, 500_000, 1_000_000,
-];
-
-const INCOME_PRESETS = [
-  100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 7_500_000,
-  10_000_000,
-];
-
-const TRANSFER_PRESETS = [
-  50_000, 100_000, 150_000, 200_000, 250_000, 500_000, 1_000_000, 2_000_000,
-  5_000_000,
-];
 
 export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
   const [txType, setTxType] = useState<"expense" | "income" | "transfer">(
@@ -156,7 +142,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
       !isPending
   );
 
-  const presets = txType === "income" ? INCOME_PRESETS : EXPENSE_PRESETS;
+  const presets = NOMINAL_PRESETS;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -389,7 +375,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
                 className="h-10 rounded-md border border-input bg-background px-3 text-sm tabular-nums sm:w-44 shrink-0 focus:outline-none focus:ring-2 focus:ring-ring/50"
               >
                 <option value="">Pilih nominal...</option>
-                {TRANSFER_PRESETS.map((val) => (
+                {NOMINAL_PRESETS.map((val) => (
                   <option key={val} value={String(val)}>
                     {formatRupiah(val)}
                   </option>

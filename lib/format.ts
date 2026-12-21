@@ -1,3 +1,8 @@
+export const NOMINAL_PRESETS = [
+  50_000, 100_000, 150_000, 200_000, 250_000, 500_000, 750_000, 1_000_000,
+  1_500_000, 2_000_000, 2_500_000, 3_000_000,
+];
+
 export function formatRupiah(amount: number, showSign = false): string {
   const isNegative = amount < 0;
   const abs = Math.abs(Math.round(amount));
