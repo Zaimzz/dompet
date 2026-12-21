@@ -303,7 +303,7 @@ export function AnalyticsPageClient({
           </div>
 
       {/* 3 Kartu Ringkasan Arus Kas */}
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         <Card className="border-border/80">
           <CardContent className="p-3.5 space-y-1">
             <p className="text-[11px] text-muted-foreground">Pemasukan</p>
@@ -322,7 +322,7 @@ export function AnalyticsPageClient({
           </CardContent>
         </Card>
 
-        <Card className="border-border/80">
+        <Card className="border-border/80 col-span-2 sm:col-span-1">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between gap-1">
               <p className="text-[11px] text-muted-foreground">Selisih</p>

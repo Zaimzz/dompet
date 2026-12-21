@@ -259,30 +259,30 @@ export function ForecastTab({
               </p>
             </div>
 
-            <div className="inline-flex items-center rounded-lg bg-muted p-1 self-start">
+            <div className="grid grid-cols-2 sm:inline-flex items-center rounded-lg bg-muted p-1 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setIncomeMode("scholarship")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   incomeMode === "scholarship"
                     ? "bg-background text-primary shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <GraduationCap className="h-3.5 w-3.5" />
-                Beasiswa / Belum Ada Gaji
+                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Beasiswa</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIncomeMode("regular")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   incomeMode === "regular"
                     ? "bg-background text-primary shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Briefcase className="h-3.5 w-3.5" />
-                Sudah Berpenghasilan
+                <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Berpenghasilan</span>
               </button>
             </div>
           </div>
@@ -361,7 +361,7 @@ export function ForecastTab({
       </Card>
 
       {/* 3. Metrik Utama Proyeksi */}
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         <Card className="border-border/80">
           <CardContent className="p-3.5 space-y-1">
             <p className="text-[11px] text-muted-foreground">
@@ -384,7 +384,7 @@ export function ForecastTab({
           </CardContent>
         </Card>
 
-        <Card className="border-border/80">
+        <Card className="border-border/80 col-span-2 sm:col-span-1">
           <CardContent className="p-3.5 space-y-1">
             <p className="text-[11px] text-muted-foreground">
               Ketahanan Saldo

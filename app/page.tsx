@@ -237,7 +237,7 @@ export default function HomePage() {
       <AppHeader />
 
       {/* Main Content */}
-      <main className="max-w-2xl mx-auto px-4 py-6 space-y-6 pb-16">
+      <main className="max-w-2xl mx-auto px-4 py-5 space-y-5 pb-24 md:pb-16">
         <Suspense fallback={<DashboardSkeleton />}>
           <DashboardContent />
         </Suspense>

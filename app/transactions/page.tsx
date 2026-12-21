@@ -104,7 +104,7 @@ export default function TransactionsPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <main className="max-w-2xl mx-auto px-4 py-6 pb-16">
+      <main className="max-w-2xl mx-auto px-4 py-5 pb-24 md:pb-16">
         <Suspense fallback={<TransactionsSkeleton />}>
           <TransactionsContent />
         </Suspense>
