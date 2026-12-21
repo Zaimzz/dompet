@@ -51,3 +51,27 @@ export function toLocalIsoDate(date = new Date()): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+const FULL_MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+export function formatFullDateId(iso: string): string {
+  const parts = iso.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+  const [year, month, day] = parts;
+  const monthName = FULL_MONTH_NAMES_ID[month - 1];
+  if (!monthName) return iso;
+  return `${day} ${monthName} ${year}`;
+}

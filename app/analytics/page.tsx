@@ -9,6 +9,10 @@ import {
   AnalyticsPageClient,
   type AnalyticsTransaction,
 } from "@/components/analytics-page-client";
+import type {
+  ForecastGoal,
+  ForecastSubscription,
+} from "@/lib/forecast-engine";
 
 function AnalyticsSkeleton() {
   return (
@@ -62,8 +66,14 @@ async function AnalyticsContent() {
     { data: walletsData },
     { data: categoriesData },
     { data: transactionsData },
+    { data: allTxForBalance },
+    { data: subsData },
+    { data: goalsData },
   ] = await Promise.all([
-    supabase.from("wallets").select("id, name"),
+    supabase
+      .from("wallets")
+      .select("id, name, initial_balance, is_archived")
+      .eq("is_archived", false),
     supabase.from("categories").select("id, name, color"),
     supabase
       .from("transactions")
@@ -71,9 +81,45 @@ async function AnalyticsContent() {
       .gte("transaction_date", startDate)
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("transactions")
+      .select("type, amount, wallet_id, to_wallet_id"),
+    supabase
+      .from("subscriptions")
+      .select("id, name, amount, billing_cycle, due_day")
+      .eq("is_active", true),
+    supabase
+      .from("savings_goals")
+      .select("id, name, target_amount, current_amount, deadline, color")
+      .order("created_at", { ascending: true }),
   ]);
 
-  const walletMap = new Map((walletsData ?? []).map((w) => [w.id, w.name]));
+  const activeWallets = walletsData ?? [];
+  const walletBalances = new Map<string, number>();
+  for (const w of activeWallets) {
+    walletBalances.set(w.id, Number(w.initial_balance) || 0);
+  }
+  for (const tx of allTxForBalance ?? []) {
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === "income" && walletBalances.has(tx.wallet_id)) {
+      walletBalances.set(tx.wallet_id, (walletBalances.get(tx.wallet_id) ?? 0) + amt);
+    } else if (tx.type === "expense" && walletBalances.has(tx.wallet_id)) {
+      walletBalances.set(tx.wallet_id, (walletBalances.get(tx.wallet_id) ?? 0) - amt);
+    } else if (tx.type === "transfer") {
+      if (walletBalances.has(tx.wallet_id)) {
+        walletBalances.set(tx.wallet_id, (walletBalances.get(tx.wallet_id) ?? 0) - amt);
+      }
+      if (tx.to_wallet_id && walletBalances.has(tx.to_wallet_id)) {
+        walletBalances.set(tx.to_wallet_id, (walletBalances.get(tx.to_wallet_id) ?? 0) + amt);
+      }
+    }
+  }
+  const totalBalance = Array.from(walletBalances.values()).reduce(
+    (sum, v) => sum + v,
+    0
+  );
+
+  const walletMap = new Map(activeWallets.map((w) => [w.id, w.name]));
   const categoryMap = new Map(
     (categoriesData ?? []).map((c) => [
       c.id,
@@ -97,11 +143,31 @@ async function AnalyticsContent() {
       };
     });
 
+  const subscriptions: ForecastSubscription[] = (subsData ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    amount: Number(s.amount) || 0,
+    billingCycle: s.billing_cycle as "monthly" | "yearly",
+    dueDay: s.due_day,
+  }));
+
+  const goals: ForecastGoal[] = (goalsData ?? []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    targetAmount: Number(g.target_amount) || 0,
+    currentAmount: Number(g.current_amount) || 0,
+    deadline: g.deadline,
+    color: g.color ?? "#059669",
+  }));
+
   return (
     <AnalyticsPageClient
       transactions={transactions}
       months={months}
       todayIso={todayIso}
+      totalBalance={totalBalance}
+      subscriptions={subscriptions}
+      goals={goals}
     />
   );
 }

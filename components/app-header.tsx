@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   Home,
@@ -10,7 +10,7 @@ import {
   PiggyBank,
   Wallet,
 } from "lucide-react";
-import { signOut } from "@/app/actions/transactions";
+import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +23,14 @@ const NAV_ITEMS = [
 
 export function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  async function handleSignOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur-md">
@@ -59,17 +67,16 @@ export function AppHeader() {
 
         <div className="flex items-center gap-1 shrink-0">
           <ThemeToggle />
-          <form action={signOut}>
-            <Button
-              type="submit"
-              variant="ghost"
-              size="icon"
-              aria-label="Keluar"
-              title="Keluar"
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </form>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleSignOut}
+            aria-label="Keluar"
+            title="Keluar"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
         </div>
       </div>
     </header>

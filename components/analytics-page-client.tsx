@@ -4,13 +4,19 @@ import { useMemo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Flame,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { formatRupiah } from "@/lib/format";
+import { formatFullDateId, formatRupiah } from "@/lib/format";
+import { ForecastTab } from "@/components/forecast-tab";
+import type {
+  ForecastGoal,
+  ForecastSubscription,
+} from "@/lib/forecast-engine";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,6 +36,9 @@ interface AnalyticsPageClientProps {
   transactions: AnalyticsTransaction[];
   months: { key: string; label: string; shortLabel: string }[]; // 6 bulan terakhir, urut lama -> baru
   todayIso: string;
+  totalBalance: number;
+  subscriptions: ForecastSubscription[];
+  goals: ForecastGoal[];
 }
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -56,7 +65,13 @@ export function AnalyticsPageClient({
   transactions,
   months,
   todayIso,
+  totalBalance,
+  subscriptions,
+  goals,
 }: AnalyticsPageClientProps) {
+  const [activeTab, setActiveTab] = useState<"overview" | "forecast">(
+    "overview"
+  );
   const [monthIdx, setMonthIdx] = useState(months.length - 1);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null);
@@ -205,47 +220,87 @@ export function AnalyticsPageClient({
 
   return (
     <div className="space-y-6">
-      {/* Header + Filter Bulan */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Header + Tab Switch */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Analitik</h1>
           <p className="text-xs text-muted-foreground">
-            Pola pengeluaran & arus kas pribadimu
+            Pola pengeluaran, proyeksi saldo & rekomendasi target
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card px-1 py-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            disabled={monthIdx <= 0}
-            onClick={() => {
-              setMonthIdx((i) => Math.max(0, i - 1));
-              setSelectedDay(null);
-            }}
-            aria-label="Bulan sebelumnya"
+        <div className="inline-flex items-center rounded-lg bg-muted p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setActiveTab("overview")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "overview"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="text-xs font-medium px-2 min-w-[105px] text-center">
-            {activeMonth.label}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            disabled={monthIdx >= months.length - 1}
-            onClick={() => {
-              setMonthIdx((i) => Math.min(months.length - 1, i + 1));
-              setSelectedDay(null);
-            }}
-            aria-label="Bulan berikutnya"
+            <BarChart3 className="h-3.5 w-3.5" />
+            Heatmap & Tren
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("forecast")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "forecast"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+            <Sparkles className="h-3.5 w-3.5" />
+            Proyeksi & Simulator
+          </button>
         </div>
       </div>
+
+      {activeTab === "forecast" ? (
+        <ForecastTab
+          totalBalance={totalBalance}
+          transactions={transactions}
+          subscriptions={subscriptions}
+          goals={goals}
+          todayIso={todayIso}
+        />
+      ) : (
+        <>
+          {/* Filter Bulan */}
+          <div className="flex justify-end">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card px-1 py-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                disabled={monthIdx <= 0}
+                onClick={() => {
+                  setMonthIdx((i) => Math.max(0, i - 1));
+                  setSelectedDay(null);
+                }}
+                aria-label="Bulan sebelumnya"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="text-xs font-medium px-2 min-w-[105px] text-center">
+                {activeMonth.label}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                disabled={monthIdx >= months.length - 1}
+                onClick={() => {
+                  setMonthIdx((i) => Math.min(months.length - 1, i + 1));
+                  setSelectedDay(null);
+                }}
+                aria-label="Bulan berikutnya"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
 
       {/* 3 Kartu Ringkasan Arus Kas */}
       <div className="grid grid-cols-3 gap-2.5">
@@ -389,7 +444,7 @@ export function AnalyticsPageClient({
             <div className="pt-3 border-t border-border/60 space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold">
-                  Transaksi tanggal {selectedDay}
+                  Transaksi {formatFullDateId(selectedDay)}
                 </p>
                 <button
                   type="button"
@@ -588,6 +643,8 @@ export function AnalyticsPageClient({
           )}
         </CardContent>
       </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus, Sparkles, Target, Trash2 } from "lucide-react";
 import {
   formatDigitsInput,
+  formatFullDateId,
   formatRupiah,
   NOMINAL_PRESETS,
 } from "@/lib/format";
@@ -267,7 +268,7 @@ export function GoalsTab({ goals, tableMissing }: GoalsTabProps) {
                             variant="secondary"
                             className="text-[10px] px-1.5 py-0 font-normal"
                           >
-                            Target {g.deadline}
+                            Target {formatFullDateId(g.deadline)}
                           </Badge>
                         )}
                       </div>
