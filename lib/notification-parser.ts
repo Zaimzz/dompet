@@ -19,6 +19,7 @@ const IGNORE_PATTERNS = [
   /kode\s*(verifikasi|keamanan|rahasia|akses)/i,
   /jangan\s*berikan\s*kode/i,
   /\b(promo|diskon|cashback\s*hingga|voucher|klaim\s*sekarang|gratis\s*ongkir|flash\s*sale)\b/i,
+  /\b(gosok|kartu\s*hadiah|menangkan|undian|kejutan|spesial\s*buat|yuk\s*klaim|s\.d\.|hingga\s*rp)\b/i,
 ];
 
 const INCOME_PATTERNS = [

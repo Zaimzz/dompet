@@ -1,11 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
 import {
   Trash2,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  ChevronDown,
 } from "lucide-react";
 import { formatRupiah, formatTransactionDate } from "@/lib/format";
 import { deleteTransaction } from "@/app/actions/transactions";
@@ -27,10 +29,13 @@ export interface TransactionItem {
 export function TransactionList({
   items,
   todayIso,
+  initialLimit = 5,
 }: {
   items: TransactionItem[];
   todayIso: string;
+  initialLimit?: number;
 }) {
+  const [visibleCount, setVisibleCount] = useState(initialLimit);
   const [isPending, startTransition] = useTransition();
 
   if (items.length === 0) {
@@ -49,13 +54,19 @@ export function TransactionList({
     );
   }
 
+  const visibleItems = items.slice(0, visibleCount);
+  const remainingCount = Math.max(0, items.length - visibleItems.length);
+
   // Kelompokkan berdasarkan tanggal
-  const groups = items.reduce<Record<string, TransactionItem[]>>((acc, tx) => {
-    const key = tx.transaction_date;
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(tx);
-    return acc;
-  }, {});
+  const groups = visibleItems.reduce<Record<string, TransactionItem[]>>(
+    (acc, tx) => {
+      const key = tx.transaction_date;
+      if (!acc[key]) acc[key] = [];
+      acc[key].push(tx);
+      return acc;
+    },
+    {}
+  );
 
   function handleDelete(id: string) {
     startTransition(async () => {
@@ -159,6 +170,40 @@ export function TransactionList({
           </Card>
         </div>
       ))}
+
+      {(remainingCount > 0 || items.length > initialLimit) && (
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {remainingCount > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setVisibleCount((c) => c + 5)}
+              className="text-xs h-8"
+            >
+              <ChevronDown className="h-3.5 w-3.5 mr-1" />
+              Tampilkan lebih banyak ({remainingCount} lagi)
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setVisibleCount(initialLimit)}
+              className="text-xs h-8 text-muted-foreground"
+            >
+              Ringkas daftar
+            </Button>
+          )}
+
+          <Link
+            href="/transactions"
+            className="text-xs font-medium text-primary hover:underline underline-offset-4"
+          >
+            Lihat semua →
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

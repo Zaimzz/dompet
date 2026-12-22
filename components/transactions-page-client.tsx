@@ -63,6 +63,7 @@ export function TransactionsPageClient({
   const [filterWallet, setFilterWallet] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [filterMonth, setFilterMonth] = useState<string>("all");
+  const [visibleCount, setVisibleCount] = useState<number>(15);
 
   // State Edit Drawer
   const [editing, setEditing] = useState<FullTransactionRow | null>(null);
@@ -226,14 +227,23 @@ export function TransactionsPageClient({
     URL.revokeObjectURL(url);
   }
 
+  const visibleTransactions = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+  const remainingCount = Math.max(0, filtered.length - visibleTransactions.length);
+
   // Kelompokkan berdasarkan tanggal
   const groups = useMemo(() => {
-    return filtered.reduce<Record<string, FullTransactionRow[]>>((acc, tx) => {
-      if (!acc[tx.transactionDate]) acc[tx.transactionDate] = [];
-      acc[tx.transactionDate].push(tx);
-      return acc;
-    }, {});
-  }, [filtered]);
+    return visibleTransactions.reduce<Record<string, FullTransactionRow[]>>(
+      (acc, tx) => {
+        if (!acc[tx.transactionDate]) acc[tx.transactionDate] = [];
+        acc[tx.transactionDate].push(tx);
+        return acc;
+      },
+      {}
+    );
+  }, [visibleTransactions]);
 
   const editCategories = categories.filter((c) => c.type === editType);
 
@@ -477,6 +487,20 @@ export function TransactionsPageClient({
               </Card>
             </div>
           ))}
+
+          {remainingCount > 0 && (
+            <div className="flex justify-center pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setVisibleCount((c) => c + 15)}
+                className="text-xs"
+              >
+                Muat lebih banyak ({remainingCount} transaksi lagi)
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

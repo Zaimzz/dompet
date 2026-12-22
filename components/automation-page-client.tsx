@@ -86,6 +86,7 @@ export function AutomationPageClient({
     status: string;
     message: string;
   } | null>(null);
+  const [visibleLogCount, setVisibleLogCount] = useState(5);
 
   const [isPending, startTransition] = useTransition();
 
@@ -466,8 +467,9 @@ export function AutomationPageClient({
               <strong>Tes Catat Otomatis</strong> di atas!
             </p>
           ) : (
-            <div className="divide-y divide-border/60 rounded-lg border border-border/60">
-              {logs.map((log) => {
+            <div className="space-y-3">
+              <div className="divide-y divide-border/60 rounded-lg border border-border/60">
+                {logs.slice(0, visibleLogCount).map((log) => {
                 const badgeClass =
                   log.status === "recorded"
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
@@ -513,6 +515,22 @@ export function AutomationPageClient({
                   </div>
                 );
               })}
+              </div>
+
+              {logs.length > visibleLogCount && (
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setVisibleLogCount((c) => c + 10)}
+                    className="text-xs h-8"
+                  >
+                    Tampilkan lebih banyak ({logs.length - visibleLogCount} log
+                    lagi)
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </CardContent>
