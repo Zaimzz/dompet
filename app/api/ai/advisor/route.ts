@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { toLocalIsoDate } from "@/lib/format";
+import { callGeminiJson } from "@/lib/gemini";
 
 const requestSchema = z.object({
   question: z.string().max(400).optional(),
@@ -175,32 +176,11 @@ Kembalikan JSON valid dengan format persis:
 Hanya kembalikan JSON murni tanpa teks lain.`;
 
   try {
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.4,
-          },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      return NextResponse.json(
-        { error: `Gemini API error (${geminiRes.status}): ${errText.slice(0, 140)}` },
-        { status: 502 }
-      );
-    }
-
-    const geminiJson = await geminiRes.json();
-    const rawText: string =
-      geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const { text: rawText } = await callGeminiJson({
+      apiKey,
+      parts: [{ text: prompt }],
+      temperature: 0.4,
+    });
 
     const parsedAi = advisorOutputSchema.safeParse(JSON.parse(rawText));
     if (!parsedAi.success) {

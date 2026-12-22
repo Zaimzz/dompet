@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { toLocalIsoDate } from "@/lib/format";
+import { callGeminiJson } from "@/lib/gemini";
 
 const requestSchema = z.object({
   imageBase64: z.string().min(50),
@@ -78,44 +79,19 @@ Ekstrak informasi transaksi dari gambar ini ke dalam JSON valid dengan struktur 
 Hanya kembalikan JSON murni tanpa teks tambahan.`;
 
   try {
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: mimeType,
-                    data: imageBase64,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1,
+    const { text: rawText } = await callGeminiJson({
+      apiKey,
+      parts: [
+        { text: prompt },
+        {
+          inline_data: {
+            mime_type: mimeType,
+            data: imageBase64,
           },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      return NextResponse.json(
-        { error: `Gemini API error (${geminiRes.status}): ${errText.slice(0, 140)}` },
-        { status: 502 }
-      );
-    }
-
-    const geminiJson = await geminiRes.json();
-    const rawText: string =
-      geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        },
+      ],
+      temperature: 0.1,
+    });
 
     const parsedAi = geminiOutputSchema.safeParse(JSON.parse(rawText));
     if (!parsedAi.success) {
