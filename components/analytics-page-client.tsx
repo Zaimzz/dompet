@@ -5,6 +5,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BarChart3,
+  Bot,
   ChevronLeft,
   ChevronRight,
   Flame,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { formatFullDateId, formatRupiah } from "@/lib/format";
 import { ForecastTab } from "@/components/forecast-tab";
+import { AiAdvisorTab } from "@/components/ai-advisor-tab";
 import type {
   ForecastGoal,
   ForecastSubscription,
@@ -69,9 +71,9 @@ export function AnalyticsPageClient({
   subscriptions,
   goals,
 }: AnalyticsPageClientProps) {
-  const [activeTab, setActiveTab] = useState<"overview" | "forecast">(
-    "overview"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "forecast" | "advisor"
+  >("overview");
   const [monthIdx, setMonthIdx] = useState(months.length - 1);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null);
@@ -252,12 +254,26 @@ export function AnalyticsPageClient({
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Proyeksi & Simulator
+            Proyeksi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("advisor")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "advisor"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            AI Advisor
           </button>
         </div>
       </div>
 
-      {activeTab === "forecast" ? (
+      {activeTab === "advisor" ? (
+        <AiAdvisorTab />
+      ) : activeTab === "forecast" ? (
         <ForecastTab
           totalBalance={totalBalance}
           transactions={transactions}

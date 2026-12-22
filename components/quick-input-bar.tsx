@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
+  Camera,
   CornerDownLeft,
+  Loader2,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -61,6 +64,16 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
 
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // State Scan Struk AI + Anti-Duplikat
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanDate, setScanDate] = useState<string | null>(null);
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    note: string;
+    transactionDate: string;
+    amount: number;
+  } | null>(null);
 
   const parsed = useMemo(() => {
     if (txType === "transfer") {
@@ -182,6 +195,7 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
         walletId: effectiveWalletId,
         categoryId: effectiveCategoryId,
         note: finalNote,
+        transactionDate: scanDate ?? undefined,
       });
 
       if (res?.error) {
@@ -195,7 +209,131 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
       setFormNote("");
       setManualWalletId(null);
       setManualCategoryId(null);
+      setScanDate(null);
+      setDuplicateWarning(null);
     });
+  }
+
+  async function compressImageToBase64(file: File): Promise<{
+    base64: string;
+    mimeType: string;
+  }> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca file gambar"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("File bukan gambar yang valid"));
+        img.onload = () => {
+          const maxDim = 1280;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas tidak tersedia"));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          const base64 = dataUrl.split(",")[1] ?? "";
+          resolve({ base64, mimeType: "image/jpeg" });
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleReceiptFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setIsScanning(true);
+    setError(null);
+    setDuplicateWarning(null);
+
+    try {
+      const { base64, mimeType } = await compressImageToBase64(file);
+      const res = await fetch("/api/ai/scan-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType,
+          walletNames: wallets.map((w) => w.name),
+          categoryNames: categories.map((c) => c.name),
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? "Gagal membaca struk.");
+        return;
+      }
+
+      const ai = json.data as {
+        type: "expense" | "income";
+        amount: number | null;
+        walletName?: string | null;
+        categoryName?: string | null;
+        note: string;
+        date?: string;
+      };
+
+      setTxType(ai.type);
+      setInputMode("form");
+
+      if (ai.amount) {
+        setSelectedPreset("manual");
+        setManualAmountText(formatDigitsInput(String(ai.amount)));
+      }
+      if (ai.note) {
+        setFormNote(ai.note);
+      }
+      if (ai.date) {
+        setScanDate(ai.date);
+      }
+
+      if (ai.walletName) {
+        const matchedW = wallets.find(
+          (w) => w.name.toLowerCase() === ai.walletName!.toLowerCase()
+        );
+        if (matchedW) setManualWalletId(matchedW.id);
+      }
+
+      if (ai.categoryName) {
+        const matchedC = categories.find(
+          (c) =>
+            c.type === ai.type &&
+            c.name.toLowerCase() === ai.categoryName!.toLowerCase()
+        );
+        if (matchedC) setManualCategoryId(matchedC.id);
+      }
+
+      if (json.possibleDuplicate && ai.amount) {
+        setDuplicateWarning({
+          note: json.possibleDuplicate.note,
+          transactionDate: json.possibleDuplicate.transactionDate,
+          amount: ai.amount,
+        });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal memproses foto struk."
+      );
+    } finally {
+      setIsScanning(false);
+    }
   }
 
   function handleTransferSubmit(e: React.FormEvent) {
@@ -289,40 +427,84 @@ export function QuickInputBar({ wallets, categories }: QuickInputBarProps) {
           </div>
 
           {txType !== "transfer" && (
-            <div className="inline-flex items-center rounded-lg border border-border/80 p-0.5 text-[11px]">
-              <button
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleReceiptFileChange}
+                className="hidden"
+              />
+              <Button
                 type="button"
-                onClick={() => {
-                  setInputMode("form");
-                  setError(null);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  inputMode === "form"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                size="sm"
+                variant="outline"
+                disabled={isScanning || isPending}
+                onClick={() => fileInputRef.current?.click()}
+                className="h-7 px-2.5 text-[11px]"
               >
-                <SlidersHorizontal className="h-3 w-3" />
-                Dropdown
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInputMode("quick");
-                  setError(null);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  inputMode === "quick"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Sparkles className="h-3 w-3" />
-                Ketik Cepat
-              </button>
+                {isScanning ? (
+                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                ) : (
+                  <Camera className="h-3 w-3 mr-1" />
+                )}
+                {isScanning ? "Membaca..." : "Scan Struk"}
+              </Button>
+
+              <div className="inline-flex items-center rounded-lg border border-border/80 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputMode("form");
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    inputMode === "form"
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  Dropdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputMode("quick");
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    inputMode === "quick"
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  Ketik Cepat
+                </button>
+              </div>
             </div>
           )}
         </div>
+
+        {/* Peringatan Anti-Duplikat hasil Scan Struk */}
+        {duplicateWarning && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Potensi transaksi ganda terdeteksi!
+              </p>
+              <p className="text-[11px] opacity-90">
+                Sudah ada transaksi{" "}
+                <strong>{formatRupiah(duplicateWarning.amount)}</strong> (
+                &ldquo;{duplicateWarning.note}&rdquo;) pada tanggal{" "}
+                {duplicateWarning.transactionDate}. Pastikan belum tercatat
+                otomatis lewat MacroDroid sebelum klik Simpan.
+              </p>
+            </div>
+          </div>
+        )}
 
         {txType === "transfer" ? (
           <form onSubmit={handleTransferSubmit} className="space-y-3">
