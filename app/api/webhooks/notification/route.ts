@@ -23,14 +23,28 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let bodyJson: { app?: string; title?: string; body?: string; text?: string };
-  try {
-    bodyJson = await request.json();
-  } catch {
+  let bodyJson: { app?: string; title?: string; body?: string; text?: string } =
+    {};
+  const rawText = await request.text();
+
+  if (!rawText.trim()) {
     return NextResponse.json(
-      { ok: false, error: "Invalid JSON payload" },
+      { ok: false, error: "Empty request body" },
       { status: 400 }
     );
+  }
+
+  try {
+    bodyJson = JSON.parse(rawText);
+  } catch {
+    // MacroDroid sering mengirim teks notifikasi multi-baris (\n) tanpa escape
+    try {
+      const sanitized = rawText.replace(/\r?\n/g, " ").replace(/\t/g, " ");
+      bodyJson = JSON.parse(sanitized);
+    } catch {
+      // Fallback terakhir: perlakukan seluruh payload sebagai body teks biasa
+      bodyJson = { body: rawText };
+    }
   }
 
   const app = String(bodyJson.app ?? "").trim();
